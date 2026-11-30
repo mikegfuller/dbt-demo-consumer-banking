@@ -1,0 +1,41 @@
+version: 2
+
+unit_tests:
+  - name: test_loan_payments_preserves_matches_and_loan_metadata
+    description: >-
+      Retain multiple payments per loan across statuses and soft-delete flags;
+      exclude orphan/null keys and take Fivetran metadata from the loan.
+    model: int_mortgage_servicing__loan_payments
+    given:
+      - input: ref('stg_mortgage_servicing__serviced_loans')
+        rows:
+          - {servicing_id: 101, loan_id: 501, customer_id: 901, unpaid_principal_balance: 100000, servicing_status: Active, boarding_date: '2025-01-01', _fivetran_deleted: false, _fivetran_synced: '2026-01-01 12:00:00+00:00'}
+          - {servicing_id: 102, loan_id: 502, customer_id: 902, unpaid_principal_balance: 200000, servicing_status: Closed, boarding_date: '2025-02-01', _fivetran_deleted: true, _fivetran_synced: '2026-01-02 12:00:00+00:00'}
+          - {servicing_id: 103, loan_id: 503}
+          - {servicing_id: null, loan_id: 504}
+      - input: ref('stg_mortgage_servicing__payments')
+        rows:
+          - {payment_id: 1, servicing_id: 101, payment_status: On-Time, payment_amount: 1000, principal_amount: 600, interest_amount: 300, escrow_amount: 100, payment_date: '2026-01-10', _fivetran_deleted: true, _fivetran_synced: '2026-01-20 12:00:00+00:00'}
+          - {payment_id: 2, servicing_id: 101, payment_status: Late, payment_amount: 1200, principal_amount: 700, interest_amount: 300, escrow_amount: 200, payment_date: '2026-02-10', _fivetran_deleted: false, _fivetran_synced: '2026-02-20 12:00:00+00:00'}
+          - {payment_id: 3, servicing_id: 102, payment_status: On-Time, payment_amount: 900, principal_amount: 500, interest_amount: 300, escrow_amount: 100, payment_date: '2026-01-15', _fivetran_deleted: false, _fivetran_synced: '2026-01-20 12:00:00+00:00'}
+          - {payment_id: 4, servicing_id: 999}
+          - {payment_id: 5, servicing_id: null}
+    expect:
+      rows:
+        - {payment_id: 1, servicing_id: 101, loan_id: 501, customer_id: 901, unpaid_principal_balance: 100000, servicing_status: Active, boarding_date: '2025-01-01', _fivetran_deleted: false, _fivetran_synced: '2026-01-01 12:00:00+00:00', payment_status: On-Time, payment_amount: 1000, principal_amount: 600, interest_amount: 300, escrow_amount: 100, payment_date: '2026-01-10'}
+        - {payment_id: 2, servicing_id: 101, loan_id: 501, customer_id: 901, unpaid_principal_balance: 100000, servicing_status: Active, boarding_date: '2025-01-01', _fivetran_deleted: false, _fivetran_synced: '2026-01-01 12:00:00+00:00', payment_status: Late, payment_amount: 1200, principal_amount: 700, interest_amount: 300, escrow_amount: 200, payment_date: '2026-02-10'}
+        - {payment_id: 3, servicing_id: 102, loan_id: 502, customer_id: 902, unpaid_principal_balance: 200000, servicing_status: Closed, boarding_date: '2025-02-01', _fivetran_deleted: true, _fivetran_synced: '2026-01-02 12:00:00+00:00', payment_status: On-Time, payment_amount: 900, principal_amount: 500, interest_amount: 300, escrow_amount: 100, payment_date: '2026-01-15'}
+
+  - name: test_loan_payments_returns_no_rows_without_matches
+    description: An inner join produces no rows when every payment is unmatched.
+    model: int_mortgage_servicing__loan_payments
+    given:
+      - input: ref('stg_mortgage_servicing__serviced_loans')
+        rows:
+          - {servicing_id: 101}
+      - input: ref('stg_mortgage_servicing__payments')
+        rows:
+          - {payment_id: 1, servicing_id: 999}
+          - {payment_id: 2, servicing_id: null}
+    expect:
+      rows: []

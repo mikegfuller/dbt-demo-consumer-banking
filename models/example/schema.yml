@@ -12,10 +12,31 @@ models:
                 - not_null
 
     - name: my_second_dbt_model
-      description: "A starter dbt model"
+      description: "Starter model that keeps only rows whose id equals 1."
+      # Model contract: validate the complete column set and its types at build time.
+      config:
+          contract:
+              enforced: true
       columns:
           - name: id
             description: "The primary key for this table"
+            data_type: number(38, 0)
             tests:
                 - unique
                 - not_null
+
+# Unit test: mock the parent to exercise both retained and excluded rows.
+unit_tests:
+    - name: test_my_second_dbt_model_filters_ids
+      description: "Keep id 1; exclude other integers and null ids."
+      model: my_second_dbt_model
+      given:
+          - input: ref('my_first_dbt_model')
+            rows:
+                - {id: 1}
+                - {id: 2}
+                - {id: 0}
+                - {id: null}
+      expect:
+          rows:
+              - {id: 1}

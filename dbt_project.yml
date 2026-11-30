@@ -40,3 +40,8 @@ models:
     # Applies to all files under models/example/
     example:
       +materialized: table
+
+# dbt v2 checks validate project metadata locally before builds.
+check-paths: ["checks"]
+info_schema:
+  version: 1

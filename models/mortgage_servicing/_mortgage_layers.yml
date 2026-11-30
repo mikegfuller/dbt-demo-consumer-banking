@@ -6,53 +6,139 @@ models:
     columns:
       - name: servicing_id
         description: Identifier used to associate serviced loans with payments.
+        data_type: number(38, 0)
         data_tests:
           - unique
           - not_null
       - name: unpaid_principal_balance
         description: Loan-level unpaid principal balance; repeated across payments downstream and must not be summed at payment grain.
+        data_type: number(38, 0)
       - name: servicing_status
         description: Source servicing status.
+        data_type: varchar
       - name: customer_id
         description: Source customer identifier.
+        data_type: number(38, 0)
       - name: boarding_date
         description: Source boarding date, preserved as text.
+        data_type: varchar
       - name: loan_id
         description: Source loan identifier.
+        data_type: number(38, 0)
       - name: _fivetran_deleted
         description: Fivetran soft-delete flag, retained without filtering.
+        data_type: boolean
       - name: _fivetran_synced
         description: Fivetran synchronization timestamp.
+        data_type: timestamp_tz
+        data_tests:
+          - not_null
 
   - name: stg_mortgage_servicing__payments
     description: Source-aligned mortgage payments. Preserves source types and all columns without filtering statuses or soft-deleted rows.
     columns:
       - name: payment_id
         description: Source payment identifier.
+        data_type: number(38, 0)
         data_tests:
           - unique
           - not_null
       - name: servicing_id
         description: Source servicing identifier used to join loans.
+        data_type: number(38, 0)
       - name: payment_date
         description: Source payment date, preserved as text for output compatibility.
+        data_type: varchar
+      - name: escrow_amount
+        description: Escrow component of the source payment.
+        data_type: number(38, 0)
+      - name: payment_status
+        description: Source payment status, retained without filtering.
+        data_type: varchar
+      - name: payment_amount
+        description: Source payment amount, retained without currency or unit conversion.
+        data_type: number(38, 0)
+      - name: principal_amount
+        description: Principal component of the source payment.
+        data_type: number(38, 0)
+      - name: interest_amount
+        description: Interest component of the source payment.
+        data_type: number(38, 0)
+      - name: _fivetran_deleted
+        description: Fivetran soft-delete flag, retained without filtering.
+        data_type: boolean
+      - name: _fivetran_synced
+        description: Fivetran synchronization timestamp.
+        data_type: timestamp_tz
+        data_tests:
+          - not_null
 
   - name: int_mortgage_servicing__loan_payments
     description: Payment-grain inner join of staged payments to staged serviced loans. Unmatched payments are excluded; Fivetran metadata comes from the loan record.
 
   - name: mart_mortgage_loan_payments
     description: Explicit 15-column loan-payment projection. Feeds the existing mortgage_loan_payments table, which retains its semantic model and metrics.
+    config:
+      contract:
+        enforced: true
     columns:
       - name: payment_id
         description: Unique payment identifier for matched payments.
+        data_type: number(38, 0)
         data_tests:
           - unique
           - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_mortgage_servicing__payments')
+                field: payment_id
       - name: servicing_id
         description: Matched serviced-loan identifier.
+        data_type: number(38, 0)
         data_tests:
           - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_mortgage_servicing__serviced_loans')
+                field: servicing_id
       - name: payment_date
         description: Payment date preserved as text.
+        data_type: varchar
         data_tests:
           - not_null
+      - name: unpaid_principal_balance
+        description: Loan-level balance repeated for each payment; do not sum at payment grain.
+        data_type: number(38, 0)
+      - name: servicing_status
+        description: Servicing status from the matched loan.
+        data_type: varchar
+      - name: customer_id
+        description: Customer identifier from the matched loan.
+        data_type: number(38, 0)
+      - name: boarding_date
+        description: Boarding date from the matched loan, preserved as text.
+        data_type: varchar
+      - name: loan_id
+        description: Loan identifier from the matched loan.
+        data_type: number(38, 0)
+      - name: _fivetran_deleted
+        description: Soft-delete flag from the loan, not the payment; retained without filtering.
+        data_type: boolean
+      - name: _fivetran_synced
+        description: Synchronization timestamp from the loan, not the payment.
+        data_type: timestamp_tz
+      - name: escrow_amount
+        description: Escrow component from the matched payment.
+        data_type: number(38, 0)
+      - name: payment_status
+        description: Payment status retained without filtering.
+        data_type: varchar
+      - name: payment_amount
+        description: Source payment amount retained without currency or unit conversion.
+        data_type: number(38, 0)
+      - name: principal_amount
+        description: Principal component from the matched payment.
+        data_type: number(38, 0)
+      - name: interest_amount
+        description: Interest component from the matched payment.
+        data_type: number(38, 0)
