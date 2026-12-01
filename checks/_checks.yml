@@ -1,0 +1,12 @@
+version: 2
+
+checks:
+  - name: example_models_have_descriptions
+    description: Require descriptions on the two starter models; zero violations means pass.
+    config:
+      severity: error
+
+  - name: mortgage_models_have_quality_metadata
+    description: Require descriptions on mortgage models and data tests on materialized mortgage models.
+    config:
+      severity: error
